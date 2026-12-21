@@ -1,0 +1,10 @@
+node_modules/
+allure-results/
+allure-report/
+reports/
+cypress/screenshots/
+cypress/videos/
+cypress/downloads/
+application.yml
+*.jar
+.env

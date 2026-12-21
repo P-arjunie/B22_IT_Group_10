@@ -1,0 +1,4 @@
+{
+  "admin":  { "username": "admin", "password": "Admin@123" },
+  "client": { "username": "user",  "password": "User@123" }
+}

@@ -1,0 +1,5 @@
+{
+  "stepDefinitions": ["cypress/support/step_definitions/**/*.js"],
+  "html": { "enabled": true, "output": "reports/cucumber/cucumber-report.html" },
+  "json": { "enabled": true, "output": "reports/cucumber/cucumber-report.json" }
+}

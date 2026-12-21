@@ -1,0 +1,38 @@
+{
+  "name": "b22_it_group_10",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+  "cy:open": "cypress open",
+  "test": "cypress run",
+  "test:smoke": "cypress run --env tags=@smoke",
+  "test:api": "cypress run --env tags=@api",
+  "test:ui": "cypress run --env tags=@ui",
+  "allure:clean": "rimraf allure-results allure-report",
+  "allure:generate": "allure generate allure-results --clean -o allure-report",
+  "allure:open": "allure open allure-report"
+},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/P-arjunie/B22_IT_Group_10.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/P-arjunie/B22_IT_Group_10/issues"
+  },
+  "homepage": "https://github.com/P-arjunie/B22_IT_Group_10#readme",
+  "devDependencies": {
+    "@badeball/cypress-cucumber-preprocessor": "^28.0.1",
+    "@bahmutov/cypress-esbuild-preprocessor": "^2.2.8",
+    "allure-commandline": "^2.46.2",
+    "allure-cypress": "^3.16.0",
+    "cypress": "^16.6.0",
+    "cypress-on-fix": "^1.1.0",
+    "esbuild": "^0.28.2",
+    "rimraf": "^6.1.6"
+  }
+}
