@@ -30,3 +30,32 @@ Feature: Authentication and Access Control API
     Then the response status should be 401
     And the AUTH response success should be false
     And the response body "message" should be "Authentication required"  
+
+  @AUTH-API-005
+  Scenario: TC-225111D-AUTH-API-005 Verify the admin API cannot be accessed when using a tampered token
+    Given I obtain an AUTH token as "admin"
+    And I change the last character of the stored AUTH token
+    When I send an AUTH "GET" request to "/api/admin/categories" with the stored token
+    Then the response status should be 401
+    And the AUTH response success should be false
+    And the response body "message" should be "Invalid or expired token"
+
+  @AUTH-API-006
+  Scenario: TC-225111D-AUTH-API-006 Verify admin token cannot be used after logout
+    Given I obtain an AUTH token as "admin"
+    When I send an AUTH "POST" request to "/api/admin/auth/logout" with the stored token
+    Then the response status should be 200
+    And the AUTH response success should be true
+    And the response body "message" should be "You have been logged out successfully."
+    And the AUTH response should not contain a data field
+    When I send an AUTH "GET" request to "/api/admin/categories" with the stored token
+    Then the response status should be 401
+    And the response body "message" should be "Invalid or expired token"
+
+  @AUTH-API-007
+  Scenario: TC-225111D-AUTH-API-007 Verify the client public API treats a request with an invalid token as a guest
+    Given I use the invalid AUTH token "invalid.token.value"
+    When I send an AUTH "GET" request to "/api/client/public/plants" with the stored token
+    Then the response status should be 200
+    And the AUTH response success should be true
+    And the AUTH response should contain a plant catalog  
