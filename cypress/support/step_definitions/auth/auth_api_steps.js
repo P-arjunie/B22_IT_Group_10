@@ -77,3 +77,19 @@ Then("the AUTH response should contain a plant catalog", () => {
     .its("body.data.content")
     .should("be.an", "array");
 });
+
+// Send an unauthenticated request with an empty JSON body - API-013
+When(
+  "I send an AUTH {string} request to {string} with an empty JSON body and no token",
+  (method, path) => {
+    cy.request({
+      method: method,
+      url: path,
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: {},
+      failOnStatusCode: false
+    }).as("response");
+  }
+);

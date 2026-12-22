@@ -95,3 +95,37 @@ Feature: Authentication and Access Control API
     Then the response status should be 403
     And the AUTH response success should be false
     And the response body "message" should be "You do not have permission to access this resource"  
+
+  @AUTH-API-012
+  Scenario: TC-225111D-AUTH-API-012 Verify an unknown admin URL returns resource not found
+    Given I obtain an AUTH token as "admin"
+    When I send an AUTH "GET" request to "/api/admin/unknown-resource" with the stored token
+    Then the response status should be 404
+    And the AUTH response success should be false
+    And the response body "message" should be "Resource not found"
+
+  @AUTH-API-013
+  Scenario: TC-225111D-AUTH-API-013 Verify a wrong HTTP method on the health endpoint returns method not allowed
+    When I send an AUTH "POST" request to "/api/health" with an empty JSON body and no token
+    Then the response status should be 405
+    And the AUTH response success should be false
+    And the response body "message" should be "Method POST is not supported for this endpoint"
+
+  @AUTH-API-014
+  Scenario: TC-225111D-AUTH-API-014 Verify the client public API can be accessed by guest, client and admin
+    When I send a "GET" request to "/api/client/public/plants"
+    Then the response status should be 200
+    And the AUTH response success should be true
+    And the AUTH response should contain a plant catalog
+
+    Given I obtain an AUTH token as "client"
+    When I send an AUTH "GET" request to "/api/client/public/plants" with the stored token
+    Then the response status should be 200
+    And the AUTH response success should be true
+    And the AUTH response should contain a plant catalog
+
+    Given I obtain an AUTH token as "admin"
+    When I send an AUTH "GET" request to "/api/client/public/plants" with the stored token
+    Then the response status should be 200
+    And the AUTH response success should be true
+    And the AUTH response should contain a plant catalog  
