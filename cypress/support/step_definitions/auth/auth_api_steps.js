@@ -93,3 +93,64 @@ When(
     }).as("response");
   }
 );
+
+// API-015 - Verify admin API access using a genuinely expired admin token
+Given("I have a previously expired AUTH admin token", () => {
+  cy.env(
+    [
+      "EXPIRED_ADMIN_TOKEN",
+      "ADMIN_TOKEN_EXPIRES_AT",
+      "ADMIN_TOKEN_VERIFIED_AT"
+    ],
+    { log: false }
+  ).then((env) => {
+
+    const token = env.EXPIRED_ADMIN_TOKEN;
+
+    const expiresAt = Number(env.ADMIN_TOKEN_EXPIRES_AT);
+
+    const verifiedAt = Number(env.ADMIN_TOKEN_VERIFIED_AT);
+
+    const currentTime = Math.floor(Date.now() / 1000);
+
+    const eightHours = 8 * 60 * 60;
+
+    // Verify that the required test data is available
+    if (
+      typeof token !== "string" ||
+      token.trim().length === 0
+    ) {
+      throw new Error(
+        "API-015: Expired admin token is missing. Load the prepared test data."
+      );
+    }
+
+    // Verify that valid timestamps are available
+    if (
+      !Number.isFinite(expiresAt) ||
+      !Number.isFinite(verifiedAt) ||
+      verifiedAt <= 0 ||
+      expiresAt <= verifiedAt
+    ) {
+      throw new Error(
+        "API-015: Token preparation timestamps are invalid."
+      );
+    }
+
+    // Verify that the token has reached its expiration time
+    expect(
+      currentTime,
+      "Admin token has expired"
+    ).to.be.at.least(expiresAt);
+
+    // Verify that at least eight hours have passed
+    expect(
+      currentTime - verifiedAt,
+      "Admin token is at least eight hours old"
+    ).to.be.at.least(eightHours);
+
+    // Store the expired token for the existing authenticated request step
+    cy.wrap(token, { log: false })
+      .as("authToken", { type: "static" });
+  });
+});

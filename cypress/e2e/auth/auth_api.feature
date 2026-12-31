@@ -129,3 +129,11 @@ Feature: Authentication and Access Control API
     Then the response status should be 200
     And the AUTH response success should be true
     And the AUTH response should contain a plant catalog  
+
+  @AUTH-API-015
+  Scenario: TC-225111D-AUTH-API-015 Verify the admin API cannot be accessed when using an expired token
+    Given I have a previously expired AUTH admin token
+    When I send an AUTH "GET" request to "/api/admin/categories" with the stored token
+    Then the response status should be 401
+    And the AUTH response success should be false
+    And the response body "message" should be "Invalid or expired token"  
