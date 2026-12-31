@@ -1,18 +1,16 @@
-import { Given, When } from "@badeball/cypress-cucumber-preprocessor";
 
-Given("I am authenticated as an admin", () => {
-    cy.apiLogin("admin");
-});
+import { When } from "@badeball/cypress-cucumber-preprocessor";
 
-When("I delete a plant with sales records", () => {
-    const plantId = 18;
-
-    cy.request({
-        method: "DELETE",
-        url: `/api/admin/plants/${plantId}`,
-        headers: {
-            Authorization: `Bearer ${Cypress.env("token")}`
-        },
-        failOnStatusCode: false
-    }).as("response");
+// Delete plant with sales records
+When("I delete plant {string}", (plantId) => {
+    cy.get("@authToken").then((token) => {
+        cy.request({
+            method: "DELETE",
+            url: `/api/admin/plants/${plantId}`,
+            headers: {
+                Authorization: `Bearer ${token}`
+            },
+            failOnStatusCode: false
+        }).as("response");
+    });
 });
