@@ -1,5 +1,15 @@
+
 {
-  "stepDefinitions": ["cypress/support/step_definitions/**/*.js"],
-  "html": { "enabled": true, "output": "reports/cucumber/cucumber-report.html" },
-  "json": { "enabled": true, "output": "reports/cucumber/cucumber-report.json" }
+  "stepDefinitions": [
+    "cypress/support/step_definitions/**/*.js",
+    "cypress/e2e/smoke/plant/steps/**/*.js"
+  ],
+  "html": {
+    "enabled": true,
+    "output": "reports/cucumber/cucumber-report.html"
+  },
+  "json": {
+    "enabled": true,
+    "output": "reports/cucumber/cucumber-report.json"
+  }
 }

@@ -1,50 +1,42 @@
 
-import { Given, When, Then } from "@badeball/cypress-cucumber-preprocessor";
+import {
+  Given,
+  When,
+  Then
+} from "@badeball/cypress-cucumber-preprocessor";
 
-// Reusable API request
-When("I send a {string} request to {string}", (method, path) => {
+// Admin authentication
+Given("I am authenticated as an admin", () => {
+  cy.apiLogin("admin").then((data) => {
+    cy.wrap(data.token).as("authToken");
+  });
+});
+
+// Generic API request
+When("I send a {string} request to {string}", (method, endpoint) => {
   cy.request({
     method,
-    url: path,
+    url: endpoint,
     failOnStatusCode: false
   }).as("response");
 });
 
-// Reusable response status validation
+// Verify response status
 Then("the response status should be {int}", (status) => {
-  cy.get("@response").its("status").should("eq", status);
+  cy.get("@response")
+    .its("status")
+    .should("eq", status);
 });
 
-// Reusable response body validation
-Then("the response body {string} should be {string}", (path, expected) => {
-  cy.get("@response").its("body").then((body) => {
-    expect(String(Cypress._.get(body, path))).to.eq(expected);
-  });
+// Verify response body field
+Then("the response body {string} should be {string}", (field, expected) => {
+  cy.get("@response")
+    .its("body")
+    .its(field)
+    .should("eq", expected);
 });
-
-// Plant Management: Admin authentication
-Given("I am authenticated as an admin", () => {
-  cy.apiLogin("admin").then((data) => {
-    cy.wrap(data.token).as("adminToken");
-  });
-});
-
-// Plant Management: Create plant with zero price
-When("I create a plant with zero price", () => {
-  cy.get("@adminToken").then((token) => {
-    cy.request({
-      method: "POST",
-      url: "/api/admin/plants",
-      failOnStatusCode: false,
-      headers: {
-        Authorization: `Bearer ${token}`
-      },
-      body: {
-        name: `Automation Plant ${Date.now()}`,
-        categoryId: 2,
-        price: 0,
-        quantity: 5
-      }
-    }).as("response");
-  });
+Then("the response body success should be {string}", (expected) => {
+  cy.get("@response")
+    .its("body.success")
+    .should("eq", expected === "true");
 });
