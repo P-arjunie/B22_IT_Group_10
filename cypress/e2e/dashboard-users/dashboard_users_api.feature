@@ -82,9 +82,7 @@ Feature: Dashboard and Users API
     Then the response status should be 400
     And the dashboard-users response success should be false
     And the response body "message" should be "Size must be between 1 and 100"
-    When I send a dashboard-users "GET" request to "/api/admin/users?size=100" with the stored token
-    Then the response status should be 200
-    And the dashboard-users response success should be true
+    And requesting "/api/admin/users?size=100" with the stored token should return status 200 and success true
 
   @USER-API-006
   Scenario: TC-225092R-USER-API-006 Verify admin can deactivate an active client when using a valid user id
@@ -96,8 +94,7 @@ Feature: Dashboard and Users API
     And the response body "message" should be "User deactivated successfully."
     And the response body "data.username" should be "kamal_02"
     And the response body "data.status" should be "INACTIVE"
-    When I send a dashboard-users "GET" request to "/api/admin/users?status=INACTIVE" with the stored token
-    Then the dashboard-users response should include username "kamal_02"
+    And the client user "kamal_02" should be listed under status "INACTIVE" via API
 
   @USER-API-007
   Scenario: TC-225092R-USER-API-007 Verify admin cannot deactivate an already inactive client when using the same user id again
@@ -119,8 +116,7 @@ Feature: Dashboard and Users API
     And the response body "message" should be "User activated successfully."
     And the response body "data.username" should be "kamal_02"
     And the response body "data.status" should be "ACTIVE"
-    When I send a dashboard-users "GET" request to "/api/admin/users?status=ACTIVE" with the stored token
-    Then the dashboard-users response should include username "kamal_02"
+    And the client user "kamal_02" should be listed under status "ACTIVE" via API
 
   @USER-API-009
   Scenario: TC-225092R-USER-API-009 Verify admin cannot deactivate a user when using a user id that does not exist

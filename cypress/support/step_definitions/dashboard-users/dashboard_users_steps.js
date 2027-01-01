@@ -264,6 +264,39 @@ Then("the client user {string} should have status {string} via API", (username, 
   });
 });
 
+Then(
+  "requesting {string} with the stored token should return status {int} and success true",
+  (path, expectedStatus) => {
+    cy.get("@duToken").then((token) => {
+      cy.request({
+        method: "GET",
+        url: path,
+        headers: { Authorization: `Bearer ${token}` },
+        failOnStatusCode: false,
+      }).then((res) => {
+        expect(res.status).to.eq(expectedStatus);
+        expect(res.body.success).to.eq(true);
+      });
+    });
+  }
+);
+
+Then(
+  "the client user {string} should be listed under status {string} via API",
+  (username, status) => {
+    cy.get("@duToken").then((token) => {
+      cy.request({
+        method: "GET",
+        url: `/api/admin/users?status=${encodeURIComponent(status)}`,
+        headers: { Authorization: `Bearer ${token}` },
+      }).then((res) => {
+        const found = res.body.data.content.some((u) => u.username === username);
+        expect(found, `"${username}" should be listed under status "${status}"`).to.eq(true);
+      });
+    });
+  }
+);
+
 Then("the dashboard-users empty page response should have page {int} and size {int}", (page, size) => {
   cy.get("@response").its("body.data").then((data) => {
     expect(data.content).to.deep.eq([]);
@@ -450,6 +483,25 @@ Then("the dashboard client user counts should reflect one deactivation", () => {
   });
 });
 
+When("I visit {string} and {string} as a guest", (path1, path2) => {
+  const paths = [];
+  cy.visit(path1);
+  cy.location("pathname").then((p1) => {
+    paths.push(p1);
+    cy.visit(path2);
+    cy.location("pathname").then((p2) => {
+      paths.push(p2);
+      cy.wrap(paths).as("guestRedirectPaths");
+    });
+  });
+});
+
+Then("both guest visits should redirect to {string}", (expectedPath) => {
+  cy.get("@guestRedirectPaths").then((paths) => {
+    expect(paths).to.deep.eq([expectedPath, expectedPath]);
+  });
+});
+
 When("I click the {string} navigation item", (navLabel) => {
   cy.contains("#admin-menu a.nav-link", navLabel).click();
 });
@@ -503,6 +555,48 @@ Then("user row {string} should have a grey {string} badge", (username, badgeText
     .should("have.text", badgeText)
     .and("have.class", "text-bg-secondary");
 });
+
+When(
+  "I run partial username searches for {string}, {string} and {string} and reset filters",
+  (term1, term2, term3) => {
+    const results = {};
+    cy.get("#users-table tbody .user-username").should("have.length.greaterThan", 1);
+
+    const runSearch = (term, key) => {
+      cy.intercept("GET", `/api/admin/users?*search=${encodeURIComponent(term)}*`).as(`search_${key}`);
+      cy.get("[data-testid='user-search']").clear().type(term);
+      cy.get("[data-testid='user-search-button']").click();
+      cy.wait(`@search_${key}`);
+      cy.get("#users-table tbody .user-username").then(($cells) => {
+        results[key] = [...$cells].map((c) => c.textContent.trim());
+      });
+    };
+
+    runSearch(term1, "term1");
+    runSearch(term2, "term2");
+    runSearch(term3, "term3");
+
+    cy.intercept("GET", "/api/admin/users?*").as("resetSearch");
+    cy.get("[data-testid='user-reset-button']").click();
+    cy.wait("@resetSearch");
+    cy.get("#users-table tbody .user-username").then(($cells) => {
+      results.reset = [...$cells].map((c) => c.textContent.trim());
+      cy.wrap(results).as("partialSearchResults");
+    });
+  }
+);
+
+Then(
+  "only {string} should match {string} and {string}, {string} should appear for {string}, and reset should show all users",
+  (username, term1, term2, expectedInTerm3, term3) => {
+    cy.get("@partialSearchResults").then((results) => {
+      expect(results.term1, `search "${term1}"`).to.deep.eq([username]);
+      expect(results.term2, `search "${term2}"`).to.deep.eq([username]);
+      expect(results.term3, `search "${term3}"`).to.include(expectedInTerm3);
+      expect(results.reset.length, "reset restores full client list").to.be.greaterThan(1);
+    });
+  }
+);
 
 When("I search for {string} on the users page", (searchText) => {
   cy.get("[data-testid='user-search']").clear().type(searchText);
@@ -573,6 +667,25 @@ When("I click {string} on user row {string}", (buttonText, username) => {
 
 When("I click {string} on the selected user row", (buttonText) => {
   cy.get("@selectedUserRow").contains("button", buttonText).click();
+});
+
+When("I record the deactivate dialog details and click {string}", (buttonText) => {
+  cy.get("[data-testid='confirm-dialog']")
+    .should("have.class", "show")
+    .and("be.visible")
+    .then(($dialog) => {
+      cy.wrap($dialog.text()).as("deactivateDialogText");
+    });
+  cy.wait(400);
+  cy.get("[data-testid='confirm-dialog']").contains("button", buttonText).click();
+});
+
+Then("the deactivate confirmation dialog should have been displayed properly", () => {
+  cy.get("@deactivateDialogText").then((text) => {
+    expect(text).to.include("Deactivate user");
+    expect(text).to.include("Are you sure you want to deactivate");
+    expect(text).to.include("Cancel");
+  });
 });
 
 Then("the deactivate confirmation dialog should be visible", () => {

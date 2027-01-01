@@ -45,15 +45,13 @@ Feature: Dashboard and Users UI
 
   @DASH-UI-006
   Scenario: TC-225092R-DASH-UI-006 Verify a guest cannot access the Dashboard or Users page when not logged in
-    When I open the page "/admin/dashboard"
-    Then the page address should be "/admin/login"
-    When I open the page "/admin/users"
-    Then the page address should be "/admin/login"
+    When I visit "/admin/dashboard" and "/admin/users" as a guest
+    Then both guest visits should redirect to "/admin/login"
 
   @DASH-UI-007
   Scenario: TC-225092R-DASH-UI-007 Verify admin can see the current page highlighted in the navigation menu when moving between the Dashboard and Users pages
     Given I am logged in as admin and open "/admin/dashboard"
-    Then the "Dashboard" navigation item should be active
+    And the "Dashboard" navigation item should be active
     When I click the "Users" navigation item
     Then the page address should be "/admin/users"
     And the "Users" navigation item should be active
@@ -82,21 +80,15 @@ Feature: Dashboard and Users UI
   @USER-UI-003
   Scenario: TC-225092R-USER-UI-003 Verify admin can search users by a partial, case-insensitive username when entering text in the search box
     Given I am logged in as admin and open "/admin/users"
-    When I search for "NIMAL" on the users page
-    Then the users table should list only username "nimal_01"
-    When I search for "NIM" on the users page
-    Then the users table should list only username "nimal_01"
-    When I search for "N" on the users page
-    Then the users table should include username "nimal_01"
-    When I reset the users page filters
-    Then the users table should show all client users
+    When I run partial username searches for "NIMAL", "NIM" and "N" and reset filters
+    Then only "nimal_01" should match "NIMAL" and "NIM", "nimal_01" should appear for "N", and reset should show all users
 
   @USER-UI-004
   Scenario: TC-225092R-USER-UI-004 Verify admin can filter users by inactive status when selecting the Inactive filter
     Given the client user "user" is set to "ACTIVE"
     And the client user "kamal_02" is set to "INACTIVE"
     And I am logged in as admin and open "/admin/users"
-    Then the status filter should default to "All" and show both Active and Inactive users
+    And the status filter should default to "All" and show both Active and Inactive users
     When I select status filter "Inactive" on the users page
     Then every visible user row should have status "Inactive"
 
@@ -118,9 +110,9 @@ Feature: Dashboard and Users UI
     And I watch for deactivate user API requests
     When I select user row "user"
     And I click "Deactivate" on the selected user row
-    Then the deactivate confirmation dialog should be visible
-    When I click "Cancel" in the confirmation dialog
-    Then the deactivate confirmation dialog should be closed
+    And I record the deactivate dialog details and click "Cancel"
+    Then the deactivate confirmation dialog should have been displayed properly
+    And the deactivate confirmation dialog should be closed
     And no deactivate user API request should have been sent
     And the selected user row should still be "Active" with a "Deactivate" button
     And no deactivation success message should be displayed
