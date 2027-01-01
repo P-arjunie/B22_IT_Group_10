@@ -8,6 +8,8 @@
   "test": "cypress run",
   "test:smoke": "cypress run --env tags=@smoke",
   "test:api": "cypress run --env tags=@api",
+  "test:plant-api": "cypress run --spec \"cypress/e2e/plant/api/*.feature\"",
+  "test:plant-ui": "cypress run --spec \"cypress/e2e/plant/ui/*.feature\"",
   "test:ui": "cypress run --env tags=@ui",
   "allure:clean": "rimraf allure-results allure-report",
   "allure:generate": "allure generate allure-results --clean -o allure-report",
