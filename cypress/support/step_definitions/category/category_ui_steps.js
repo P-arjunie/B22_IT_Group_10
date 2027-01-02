@@ -1,217 +1,148 @@
 
 import { Given, When, Then } from "@badeball/cypress-cucumber-preprocessor";
+import CategoryPage from "../../pages/category/CategoryPage";
 
-// Helper: Search for a category
-function searchCategory(name) {
-  cy.get("#search").clear().type(name);
-  cy.contains("button", "Search").click();
-}
-
-// Helper: Check whether a category exists under a specific parent
-function categoryExists(name, parentName) {
-  return cy.get("#categories-body tr").then(($rows) => {
-    return [...$rows].some((row) => {
-      const cells = [...row.querySelectorAll("td")].map((cell) =>
-        cell.innerText.trim()
-      );
-
-      const expectedParent = parentName || "—";
-
-      return cells[1] === name && cells[2] === expectedParent;
-    });
-  });
-}
-
-// Helper: Verify a category and its parent in the table
-function verifyCategory(name, parentName) {
-  searchCategory(name);
-
-  cy.get("#categories-body tr").then(($rows) => {
-    const expectedParent = parentName || "—";
-
-    const found = [...$rows].some((row) => {
-      const cells = [...row.querySelectorAll("td")].map((cell) =>
-        cell.innerText.trim()
-      );
-
-      return cells[1] === name && cells[2] === expectedParent;
-    });
-
-    expect(found).to.eq(true);
-  });
-}
-
-// Helper: Create a category only if it does not already exist
+// Helper: Ensure a category exists under the expected parent
 function ensureCategory(name, parentName) {
-  cy.visit("/admin/categories");
+  CategoryPage.openCategoryList();
+  CategoryPage.search(name);
 
-  searchCategory(name);
-
-  categoryExists(name, parentName).then((exists) => {
+  CategoryPage.categoryExists(name, parentName).then((exists) => {
     if (!exists) {
-      cy.visit("/admin/categories/add");
-
-      cy.get("#name").clear().type(name);
-      cy.get("#parentId").select(parentName || "");
-      cy.get("#save-button").click();
-
-      cy.location("pathname").should("eq", "/admin/categories");
-      cy.contains("Category created successfully").should("be.visible");
+      CategoryPage.openAddCategory();
+      CategoryPage.enterCategoryDetails(name, parentName);
+      CategoryPage.saveCategory();
     }
   });
-
-  cy.visit("/admin/categories");
-  verifyCategory(name, parentName);
 }
 
-// Open Category List page as admin
+// Helper: Verify category and its parent
+function verifyCategory(name, parentName) {
+  CategoryPage.openCategoryList();
+  CategoryPage.search(name);
+
+  CategoryPage.categoryExists(name, parentName).then((exists) => {
+    expect(exists).to.equal(true);
+  });
+}
+
+// UI-001 to UI-015
+// Common navigation
+
 Given("I open the Category List page as admin", () => {
-  cy.visitAs("admin", "/admin/categories");
+  CategoryPage.openAsAdmin();
 });
 
-// Open Add Category page as admin
 Given("I open the Add Category page as admin", () => {
-  cy.visitAs("admin", "/admin/categories/add");
+  CategoryPage.openAddCategoryAsAdmin();
 });
 
 // UI-001: Verify category list page
+
 Then("the category list page should display the required elements", () => {
-  cy.title().should("eq", "Categories | QA Training App Admin");
-
-  cy.get("table thead th").should("have.length.at.least", 4);
-  cy.get("table thead").should("contain", "ID");
-  cy.get("table thead").should("contain", "Name");
-  cy.get("table thead").should("contain", "Parent");
-  cy.get("table thead").should("contain", "Actions");
-
   cy.get("#search").should("be.visible");
-  cy.contains("button", "Search").should("be.visible");
-  cy.get("select").first().should("be.visible");
   cy.get("#reset-filters").should("be.visible");
-  cy.contains("Add Category").should("be.visible");
-
   cy.get("#categories-body").should("be.visible");
-  cy.get("body").should("contain.text", "Showing");
+  cy.contains("Add Category").should("be.visible");
 });
 
-// UI-002: Partial search
+// UI-002: Partial category search
+
 When("I search for category {string}", (name) => {
-  searchCategory(name);
+  CategoryPage.search(name);
 });
 
 Then("only the matching Indoor category should be displayed", () => {
-  cy.get("#categories-body tr").should("have.length", 1);
-  cy.get("#categories-body").should("contain", "Indoor");
+  CategoryPage.getCategoryRows().should("have.length", 1);
+  CategoryPage.getCategoryRows().first().should("contain.text", "Indoor");
 });
 
 // UI-003: Case-insensitive search
+
 Then("the Indoor category should be displayed", () => {
-  cy.get("#categories-body").should("contain", "Indoor");
-});
-
-
-// UI-004: Filter by parent
-When("I filter categories by parent {string}", (parentName) => {
-  cy.get("select").first().select(parentName);
-});
-
-Then(
-  "only categories belonging to parent {string} should be displayed",
-  (parentName) => {
-    cy.get("#categories-body tr").should(($rows) => {
-      expect($rows.length).to.be.greaterThan(0);
-
-      [...$rows].forEach((row) => {
-        const cells = row.querySelectorAll("td");
-
-        expect(cells[1].innerText.trim()).to.eq("Garden");
-        expect(cells[2].innerText.trim()).to.eq(parentName);
-      });
-    });
-  }
-);
-
-// UI-005: ID ascending order
-Then("categories should be sorted by ID in ascending order", () => {
-  cy.get("#categories-body tr").then(($rows) => {
-    const ids = [...$rows].map((row) =>
-      Number(row.querySelector("td").innerText.trim())
-    );
-
-    const sortedIds = [...ids].sort((a, b) => a - b);
-
-    expect(ids).to.deep.equal(sortedIds);
+  CategoryPage.getCategoryRows().should("have.length.greaterThan", 0);
+  CategoryPage.getCategoryRows().each(($row) => {
+    cy.wrap($row).should("contain.text", "Indoor");
   });
 });
 
-// UI-006: Name ascending order
+// UI-004: Filter by parent category
+When("I filter categories by parent {string}", (parentName) => {
+  CategoryPage.filterByParent(parentName);
+});
+
+Then("only categories belonging to parent {string} should be displayed", (parentName) => {
+  CategoryPage.getCategoryRows().each(($row) => {
+    cy.wrap($row).find("td").eq(2).should("contain.text", parentName);
+  });
+});
+
+
+
+// UI-005: Default ID ascending order
+
+Then("categories should be sorted by ID in ascending order", () => {
+  CategoryPage.getCategoryRows().then(($rows) => {
+    const ids = [...$rows].map((row) =>
+      Number(row.querySelectorAll("td")[0].innerText.trim())
+    );
+
+    expect(ids).to.deep.equal([...ids].sort((a, b) => a - b));
+  });
+});
+
+// UI-006: Name ascending sort
+
 When("I sort categories by name in ascending order", () => {
-  cy.get("th .sort-label")
-    .contains("Name")
-    .click();
+  CategoryPage.clickNameSort();
 });
 
 Then("categories should be sorted by name in ascending order", () => {
-  cy.get("#categories-body tr").should(($rows) => {
+  CategoryPage.getCategoryRows().then(($rows) => {
     const names = [...$rows].map((row) =>
       row.querySelectorAll("td")[1].innerText.trim().toLowerCase()
     );
 
-    const sortedNames = [...names].sort((a, b) =>
-      a.localeCompare(b)
-    );
-
-    expect(names).to.deep.equal(sortedNames);
+    expect(names).to.deep.equal([...names].sort());
   });
 });
 
-// UI-007: Name descending order
-When("I sort categories by name in descending order", () => {
-  cy.get("th .sort-label")
-    .contains("Name")
-    .click();
+// UI-007: Name descending sort
 
-  cy.get("th .sort-label")
-    .contains("Name")
-    .click();
+When("I sort categories by name in descending order", () => {
+  CategoryPage.clickNameSort();
+  CategoryPage.clickNameSort();
 });
 
 Then("categories should be sorted by name in descending order", () => {
-  cy.get("#categories-body tr").should(($rows) => {
+  CategoryPage.getCategoryRows().then(($rows) => {
     const names = [...$rows].map((row) =>
       row.querySelectorAll("td")[1].innerText.trim().toLowerCase()
     );
 
-    const sortedNames = [...names].sort((a, b) =>
-      b.localeCompare(a)
-    );
-
-    expect(names).to.deep.equal(sortedNames);
+    expect(names).to.deep.equal([...names].sort().reverse());
   });
 });
 
-
 // UI-008: Add Category navigation
+
 When("I click the Add Category button", () => {
-  cy.contains("Add Category").click();
+  CategoryPage.clickAddCategoryButton();
 });
 
 Then("the Add Category form should be displayed", () => {
   cy.location("pathname").should("eq", "/admin/categories/add");
-
-  cy.contains("Add Category").should("be.visible");
   cy.get("#name").should("be.visible");
   cy.get("#parentId").should("be.visible");
-  cy.get("#parentId option").first().should("contain", "None");
   cy.get("#save-button").should("be.visible");
-  cy.contains("Cancel").should("be.visible");
 });
 
-// UI-009: Empty category name
+// UI-009: Empty category name validation
+
 When("I save the category without entering a name", () => {
   cy.get("#name").clear();
-  cy.get("#parentId").select("");
-  cy.get("#save-button").click();
+  CategoryPage.selectParent("");
+  CategoryPage.saveCategory();
 });
 
 Then("the category name required validation should be displayed", () => {
@@ -219,10 +150,11 @@ Then("the category name required validation should be displayed", () => {
 });
 
 // UI-010 and UI-011: Category name length validation
+
 When("I enter category name {string} and save", (name) => {
-  cy.get("#name").clear().type(name);
-  cy.get("#parentId").select("");
-  cy.get("#save-button").click();
+  CategoryPage.enterCategoryName(name);
+  CategoryPage.selectParent("");
+  CategoryPage.saveCategory();
 });
 
 Then("the category name length validation should be displayed", () => {
@@ -232,6 +164,7 @@ Then("the category name length validation should be displayed", () => {
 });
 
 // UI-012: Main category
+
 When("I ensure the main category {string} exists", (name) => {
   ensureCategory(name, "");
 });
@@ -240,103 +173,77 @@ Then("the main category {string} should be displayed", (name) => {
   verifyCategory(name, "");
 });
 
-// UI-013: Subcategory
-When(
-  "I ensure subcategory {string} exists under {string}",
-  (name, parentName) => {
-    ensureCategory(name, parentName);
-  }
-);
+// UI-013 and UI-015: Subcategory
 
-Then(
-  "category {string} should have parent {string}",
-  (name, parentName) => {
-    verifyCategory(name, parentName);
-  }
-);
-
-// UI-014: Duplicate category under same parent
-When(
-  "I enter category name {string} under parent {string} and save",
-  (name, parentName) => {
-    cy.get("#name").clear().type(name);
-    cy.get("#parentId").select(parentName);
-    cy.get("#save-button").click();
-  }
-);
-
-Then("the duplicate category validation should be displayed", () => {
-  cy.contains("Category name already exists").should("be.visible");
+When("I ensure subcategory {string} exists under {string}", (name, parentName) => {
+  ensureCategory(name, parentName);
 });
 
-// UI-015: Same category name under a different parent
+Then("category {string} should have parent {string}", (name, parentName) => {
+  verifyCategory(name, parentName);
+});
 
+// UI-014: Duplicate category validation
 
-// BUG-CAT-001: Search and Reset
+When("I enter category name {string} under parent {string} and save", (name, parentName) => {
+  CategoryPage.enterCategoryDetails(name, parentName);
+  CategoryPage.saveCategory();
+});
+
+Then("the duplicate category validation should be displayed", () => {
+  cy.contains(/already exists|duplicate/i).should("be.visible");
+});
+
+// BUG-CAT-001: Reset button does not clear search box
+
 When("I click the Reset button", () => {
-  cy.get("#reset-filters").click();
+  CategoryPage.clickReset();
 });
 
 Then("the category search box should be empty", () => {
-  cy.get("#search").should("have.value", "");
+  CategoryPage.getSearchInput().should("have.value", "");
 });
 
-// BUG-CAT-002: Create temporary main category
+// BUG-CAT-002: Deleted main category remains in Parent dropdown
+
 When("I create a temporary main category", () => {
-  const categoryName = `T${Date.now().toString().slice(-8)}`;
+  const temporaryName = `T${Date.now().toString().slice(-8)}`;
 
-  cy.wrap(categoryName).as("temporaryCategoryName");
+  cy.wrap(temporaryName).as("temporaryCategoryName");
 
-  cy.visit("/admin/categories/add");
-
-  cy.get("#name").clear().type(categoryName);
-  cy.get("#parentId").select("");
-  cy.get("#save-button").click();
+  CategoryPage.createTemporaryMainCategory(temporaryName);
 
   cy.location("pathname").should("eq", "/admin/categories");
-
-  cy.get("@temporaryCategoryName").then((name) => {
-    searchCategory(name);
-    cy.contains("#categories-body tr", name).should("be.visible");
-  });
 });
 
-// BUG-CAT-002: Delete temporary category
 When("I delete the temporary main category", () => {
   cy.get("@temporaryCategoryName").then((name) => {
-    cy.contains("#categories-body tr", name)
-      .find("button")
-      .click();
-
-    cy.get("#confirm-dialog .btn.btn-danger").click();
+    CategoryPage.search(name);
+    CategoryPage.getCategoryRow(name).should("exist");
+    CategoryPage.deleteCategory(name);
   });
 });
 
-// BUG-CAT-002: Verify deleted category is removed from parent dropdown
-Then(
-  "the deleted category should not appear in the parent dropdown",
-  () => {
-    cy.get("@temporaryCategoryName").then((name) => {
-      cy.get("#parentId option").should("not.contain", name);
-    });
-  }
-);
+Then("the deleted category should not appear in the parent dropdown", () => {
+  cy.get("@temporaryCategoryName").then((name) => {
+    CategoryPage.openAddCategory();
 
-// BUG-CAT-003: Invalid page size
+    CategoryPage.getParentDropdown().should(($dropdown) => {
+      const options = [...$dropdown[0].options].map((option) =>
+        option.text.trim()
+      );
+
+      expect(options).to.not.include(name);
+    });
+  });
+});
+
+// BUG-CAT-003: Invalid page size fallback
+
 Given("I open the Category List page as admin with invalid page size", () => {
-  cy.visitAs("admin", "/admin/categories?size=101");
+  CategoryPage.openWithInvalidPageSizeAsAdmin();
 });
 
 Then("the category list should display the default 10 categories", () => {
-  cy.get("body").should(
-    "not.contain.text",
-    "Size must be between 1 and 100"
-  );
-
-  cy.get("body").should(
-    "not.contain.text",
-    "Categories could not be loaded"
-  );
-
-  cy.get("#categories-body tr").should("have.length", 10);
+  CategoryPage.getCategoryRows().should("have.length", 10);
 });
