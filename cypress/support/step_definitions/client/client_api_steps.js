@@ -1,9 +1,11 @@
 import { Given, When, Then } from "@badeball/cypress-cucumber-preprocessor";
 
+// Generates a short unique suffix so test data never collides across re-runs
 function uniqueSuffix() {
   return `${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 90 + 10)}`;
 }
 
+// Reuses an existing sub-category, or creates a Main + Sub pair on a fresh DB
 function ensureSubCategory(adminToken) {
   return cy
     .request({
@@ -57,7 +59,7 @@ When("I send a CLIENT registration request with valid unique user data", () => {
   const id = uniqueSuffix();
   const username = `c_reg_${id}`;
   cy.wrap(username, { log: false }).as("expectedRegUsername", {
-    type: "static",
+    type: "static", // keeps the stored value fixed across steps
   });
   cy.request({
     method: "POST",
@@ -69,7 +71,7 @@ When("I send a CLIENT registration request with valid unique user data", () => {
       password: "Pass1234",
       confirmPassword: "Pass1234",
     },
-    failOnStatusCode: false,
+    failOnStatusCode: false, // allow asserting 4xx/5xx responses in Then steps
   }).as("response");
 });
 
@@ -525,6 +527,7 @@ When(
           },
           body: JSON.stringify({ plantId: plant.id, quantity }),
         };
+        // Promise.all fires both requests concurrently (unlike sequential cy.request)
         cy.wrap(null).then(() =>
           Promise.all([
             fetch(`${baseUrl}/api/client/purchases`, opts).then((r) => r.status),
@@ -602,6 +605,7 @@ Given("I register and log in a fresh CLIENT user with zero purchases", () => {
   cy.request({
     method: "POST",
     url: "/api/client/public/auth/register",
+    // X-Requested-With mimics the web UI so this setup user can log in normally
     headers: { "X-Requested-With": "XMLHttpRequest" },
     body: {
       fullName: "Fresh Client",
@@ -660,6 +664,7 @@ Given("I register a new CLIENT account directly via the API", () => {
     type: "static",
   });
 
+  // Sent without X-Requested-With (same as Swagger) to reproduce BUG-CLIENT-003
   cy.request({
     method: "POST",
     url: "/api/client/public/auth/register",
