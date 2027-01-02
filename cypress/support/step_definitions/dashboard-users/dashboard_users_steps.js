@@ -1,4 +1,7 @@
 import { Given, When, Then, After } from "@badeball/cypress-cucumber-preprocessor";
+import DashboardUsersApi from "../../pages/dashboard-users/DashboardUsersApi";
+import DashboardPage from "../../pages/dashboard-users/DashboardPage";
+import AdminUsersPage from "../../pages/dashboard-users/AdminUsersPage";
 
 // Track temporary records created during a scenario so After cleans them up
 let createdPlantIds = [];
@@ -11,30 +14,11 @@ function withAdminToken(callback) {
 }
 
 function findUserByUsername(token, username) {
-  return cy
-    .request({
-      method: "GET",
-      url: `/api/admin/users?search=${encodeURIComponent(username)}&status=ALL&page=1&size=10`,
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    .then((res) => {
-      const user = res.body.data.content.find((u) => u.username === username);
-      expect(user, `user "${username}" should exist`).to.not.be.undefined;
-      return user;
-    });
+  return DashboardUsersApi.findUserByUsername(token, username);
 }
 
 function getSubCategoryId(token) {
-  return cy
-    .request({
-      method: "GET",
-      url: "/api/admin/categories/sub",
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    .then((res) => {
-      expect(res.body.data.length, "at least one sub-category should exist").to.be.greaterThan(0);
-      return res.body.data[0].id;
-    });
+  return DashboardUsersApi.getSubCategoryId(token);
 }
 
 After({ tags: "@dashboard-users" }, () => {
@@ -45,12 +29,11 @@ After({ tags: "@dashboard-users" }, () => {
   createdPlantIds = [];
 
   withAdminToken((token) => {
-    const headers = { Authorization: `Bearer ${token}` };
     salesToDelete.forEach((id) => {
-      cy.request({ method: "DELETE", url: `/api/admin/sales/${id}`, headers, failOnStatusCode: false });
+      DashboardUsersApi.deleteSale(token, id);
     });
     plantsToDelete.forEach((id) => {
-      cy.request({ method: "DELETE", url: `/api/admin/plants/${id}`, headers, failOnStatusCode: false });
+      DashboardUsersApi.deletePlant(token, id);
     });
   });
 });
@@ -70,22 +53,18 @@ Given("the client user {string} is set to {string}", (username, targetStatus) =>
     findUserByUsername(token, username).then((user) => {
       if (user.status !== targetStatus) {
         const action = targetStatus === "ACTIVE" ? "activate" : "deactivate";
-        cy.request({
-          method: "PATCH",
-          url: `/api/admin/users/${user.id}/${action}`,
-          headers: { Authorization: `Bearer ${token}` },
-        }).its("status").should("eq", 200);
+        DashboardUsersApi.setUserStatus(token, user.id, action).its("status").should("eq", 200);
       }
     });
   });
 });
 
 Given("I am logged in as admin and open {string}", (path) => {
-  cy.visitAs("admin", path);
+  DashboardPage.openAs("admin", path);
 });
 
 When("I open {string} as logged in admin", (path) => {
-  cy.visitAs("admin", path);
+  DashboardPage.openAs("admin", path);
 });
 
 // --- API steps ---
@@ -94,12 +73,7 @@ When(
   "I send a dashboard-users {string} request to {string} with the stored token",
   (method, path) => {
     cy.get("@duToken").then((token) => {
-      cy.request({
-        method,
-        url: path,
-        headers: { Authorization: `Bearer ${token}` },
-        failOnStatusCode: false,
-      }).as("response");
+      DashboardUsersApi.send(method, path, token);
     });
   }
 );
@@ -123,11 +97,7 @@ Then("the dashboard-users response should contain the full dashboard summary", (
 
 When("I capture the dashboard-users summary counts via API", () => {
   cy.get("@duToken").then((token) => {
-    cy.request({
-      method: "GET",
-      url: "/api/admin/dashboard/summary",
-      headers: { Authorization: `Bearer ${token}` },
-    }).then((res) => {
+    DashboardUsersApi.getSummary(token).then((res) => {
       cy.wrap(res.body.data.users, { log: false }).as("initialApiUserCounts");
     });
   });
@@ -136,12 +106,7 @@ When("I capture the dashboard-users summary counts via API", () => {
 When("I deactivate the client user {string} via API", (username) => {
   cy.get("@duToken").then((token) => {
     findUserByUsername(token, username).then((user) => {
-      cy.request({
-        method: "PATCH",
-        url: `/api/admin/users/${user.id}/deactivate`,
-        headers: { Authorization: `Bearer ${token}` },
-        failOnStatusCode: false,
-      }).as("response");
+      DashboardUsersApi.setUserStatusAndAlias(token, user.id, "deactivate");
     });
   });
 });
@@ -149,11 +114,7 @@ When("I deactivate the client user {string} via API", (username) => {
 When("I deactivate the client user {string} via API as admin", (username) => {
   withAdminToken((token) => {
     findUserByUsername(token, username).then((user) => {
-      cy.request({
-        method: "PATCH",
-        url: `/api/admin/users/${user.id}/deactivate`,
-        headers: { Authorization: `Bearer ${token}` },
-      }).its("status").should("eq", 200);
+      DashboardUsersApi.setUserStatus(token, user.id, "deactivate").its("status").should("eq", 200);
     });
   });
 });
@@ -162,12 +123,7 @@ When("I deactivate the client user {string} using the stored token", (username) 
   withAdminToken((adminToken) => {
     findUserByUsername(adminToken, username).then((user) => {
       cy.get("@duToken").then((token) => {
-        cy.request({
-          method: "PATCH",
-          url: `/api/admin/users/${user.id}/deactivate`,
-          headers: { Authorization: `Bearer ${token}` },
-          failOnStatusCode: false,
-        }).as("response");
+        DashboardUsersApi.setUserStatusAndAlias(token, user.id, "deactivate");
       });
     });
   });
@@ -176,12 +132,7 @@ When("I deactivate the client user {string} using the stored token", (username) 
 When("I activate the client user {string} via API", (username) => {
   cy.get("@duToken").then((token) => {
     findUserByUsername(token, username).then((user) => {
-      cy.request({
-        method: "PATCH",
-        url: `/api/admin/users/${user.id}/activate`,
-        headers: { Authorization: `Bearer ${token}` },
-        failOnStatusCode: false,
-      }).as("response");
+      DashboardUsersApi.setUserStatusAndAlias(token, user.id, "activate");
     });
   });
 });
@@ -189,12 +140,7 @@ When("I activate the client user {string} via API", (username) => {
 When("I deactivate the admin account via API", () => {
   cy.get("@duToken").then((token) => {
     cy.get("@duUser").then((adminUser) => {
-      cy.request({
-        method: "PATCH",
-        url: `/api/admin/users/${adminUser.id}/deactivate`,
-        headers: { Authorization: `Bearer ${token}` },
-        failOnStatusCode: false,
-      }).as("response");
+      DashboardUsersApi.setUserStatusAndAlias(token, adminUser.id, "deactivate");
     });
   });
 });
@@ -268,12 +214,7 @@ Then(
   "requesting {string} with the stored token should return status {int} and success true",
   (path, expectedStatus) => {
     cy.get("@duToken").then((token) => {
-      cy.request({
-        method: "GET",
-        url: path,
-        headers: { Authorization: `Bearer ${token}` },
-        failOnStatusCode: false,
-      }).then((res) => {
+      DashboardUsersApi.send("GET", path, token).then((res) => {
         expect(res.status).to.eq(expectedStatus);
         expect(res.body.success).to.eq(true);
       });
@@ -285,11 +226,7 @@ Then(
   "the client user {string} should be listed under status {string} via API",
   (username, status) => {
     cy.get("@duToken").then((token) => {
-      cy.request({
-        method: "GET",
-        url: `/api/admin/users?status=${encodeURIComponent(status)}`,
-        headers: { Authorization: `Bearer ${token}` },
-      }).then((res) => {
+      DashboardUsersApi.getUsers(token, status).then((res) => {
         const found = res.body.data.content.some((u) => u.username === username);
         expect(found, `"${username}" should be listed under status "${status}"`).to.eq(true);
       });
@@ -309,30 +246,27 @@ Then("the dashboard-users empty page response should have page {int} and size {i
 
 When("I log in on the admin login page with valid admin credentials", () => {
   cy.fixture("users").then(({ admin }) => {
-    cy.get("[data-testid='login-username']").clear().type(admin.username);
-    cy.get("[data-testid='login-password']").clear().type(admin.password);
-    cy.get("[data-testid='login-submit']").click();
+    DashboardPage.login(admin.username, admin.password);
   });
 });
 
 Then("the dashboard should display all four summary cards", () => {
-  cy.get("#card-categories").should("be.visible").and("contain.text", "Categories");
-  cy.get("#card-plants").should("be.visible").and("contain.text", "Plants");
-  cy.get("#card-sales").should("be.visible").and("contain.text", "Sales");
-  cy.get("#card-users").should("be.visible").and("contain.text", "Client Users");
+  DashboardPage.getCategoryCard().should("be.visible").and("contain.text", "Categories");
+  DashboardPage.getPlantCard().should("be.visible").and("contain.text", "Plants");
+  DashboardPage.getSalesCard().should("be.visible").and("contain.text", "Sales");
+  DashboardPage.getUsersCard().should("be.visible").and("contain.text", "Client Users");
 });
 
 Given("boundary test plants exist with quantities {int}, {int} and {int}", (q1, q2, q3) => {
   const stamp = Date.now().toString().slice(-4);
   withAdminToken((token) => {
     getSubCategoryId(token).then((categoryId) => {
-      const headers = { Authorization: `Bearer ${token}` };
       [q1, q2, q3].forEach((qty) => {
-        cy.request({
-          method: "POST",
-          url: "/api/admin/plants",
-          headers,
-          body: { name: `Bnd ${qty} ${stamp}`, categoryId, price: 10.0, quantity: qty },
+        DashboardUsersApi.createPlant(token, {
+          name: `Bnd ${qty} ${stamp}`,
+          categoryId,
+          price: 10.0,
+          quantity: qty,
         }).then((res) => {
           createdPlantIds.push(res.body.data.id);
         });
@@ -342,8 +276,8 @@ Given("boundary test plants exist with quantities {int}, {int} and {int}", (q1, 
 });
 
 When("I note the plant total and Low badge count on the plants page", () => {
-  cy.get("#plants-table tbody tr .plant-name").should("have.length.greaterThan", 0);
-  cy.get("#list-summary")
+  DashboardPage.getPlantNames().should("have.length.greaterThan", 0);
+  DashboardPage.getListSummary()
     .should("contain.text", "Showing")
     .invoke("text")
     .then((text) => {
@@ -352,7 +286,7 @@ When("I note the plant total and Low badge count on the plants page", () => {
       cy.wrap(total).as("expectedPlantTotal");
     });
 
-  cy.get("#plants-table tbody tr").then(($rows) => {
+  DashboardPage.getPlantRows().then(($rows) => {
     const lowCount = [...$rows].filter((r) => r.textContent.includes("Low")).length;
     cy.wrap(lowCount).as("expectedLowStock");
   });
@@ -360,19 +294,19 @@ When("I note the plant total and Low badge count on the plants page", () => {
 
 Then("the dashboard plant total and low stock counts should match the plants page", () => {
   cy.get("@expectedPlantTotal").then((total) => {
-    cy.get("[data-testid='dashboard-total-plants']").invoke("text").then((t) => {
+    DashboardPage.getTotalPlants().invoke("text").then((t) => {
       expect(Number(t.replace(/,/g, "").trim())).to.eq(total);
     });
   });
   cy.get("@expectedLowStock").then((low) => {
-    cy.get("[data-testid='dashboard-low-stock']").invoke("text").then((t) => {
+    DashboardPage.getLowStock().invoke("text").then((t) => {
       expect(Number(t.replace(/,/g, "").trim())).to.eq(low);
     });
   });
 });
 
 When("I note the main and sub-category counts on the categories page", () => {
-  cy.get("#categories-table tbody tr .category-parent")
+  DashboardPage.getCategoryParentCells()
     .should("have.length.greaterThan", 0)
     .then(($cells) => {
       let main = 0;
@@ -388,10 +322,10 @@ When("I note the main and sub-category counts on the categories page", () => {
 
 Then("the dashboard category counts should match the categories page", () => {
   cy.get("@expectedCategoryCounts").then(({ main, sub }) => {
-    cy.get("[data-testid='dashboard-main-categories']").invoke("text").then((t) => {
+    DashboardPage.getMainCategories().invoke("text").then((t) => {
       expect(Number(t.replace(/,/g, "").trim())).to.eq(main);
     });
-    cy.get("[data-testid='dashboard-sub-categories']").invoke("text").then((t) => {
+    DashboardPage.getSubCategories().invoke("text").then((t) => {
       expect(Number(t.replace(/,/g, "").trim())).to.eq(sub);
     });
   });
@@ -401,12 +335,7 @@ Given("a sellable test plant exists priced {float} with quantity {int}", (price,
   const name = `SalePlt ${Date.now().toString().slice(-5)}`;
   withAdminToken((token) => {
     getSubCategoryId(token).then((categoryId) => {
-      cy.request({
-        method: "POST",
-        url: "/api/admin/plants",
-        headers: { Authorization: `Bearer ${token}` },
-        body: { name, categoryId, price, quantity },
-      }).then((res) => {
+      DashboardUsersApi.createPlant(token, { name, categoryId, price, quantity }).then((res) => {
         createdPlantIds.push(res.body.data.id);
         cy.wrap(res.body.data).as("testSalePlant");
       });
@@ -415,8 +344,8 @@ Given("a sellable test plant exists priced {float} with quantity {int}", (price,
 });
 
 When("I note the dashboard sales total and revenue", () => {
-  cy.get("[data-testid='dashboard-total-sales']").invoke("text").then((salesText) => {
-    cy.get("[data-testid='dashboard-total-revenue']").invoke("text").then((revText) => {
+  DashboardPage.getTotalSales().invoke("text").then((salesText) => {
+    DashboardPage.getTotalRevenue().invoke("text").then((revText) => {
       cy.wrap({
         total: Number(salesText.replace(/,/g, "").trim()),
         revenue: Number(revText.replace(/,/g, "").trim()),
@@ -427,11 +356,9 @@ When("I note the dashboard sales total and revenue", () => {
 
 When("I sell quantity {int} of the test plant on {string}", (qty, path) => {
   cy.intercept("POST", "/api/admin/sales").as("createSale");
-  cy.visitAs("admin", path);
+  DashboardPage.openAs("admin", path);
   cy.get("@testSalePlant").then((plant) => {
-    cy.get("[data-testid='sell-plant-select']").select(String(plant.id));
-    cy.get("[data-testid='sell-quantity']").clear().type(String(qty));
-    cy.get("[data-testid='sell-submit']").click();
+    DashboardPage.sellPlant(plant.id, qty);
     cy.wait("@createSale").then((interception) => {
       expect(interception.response.statusCode).to.eq(201);
       createdSaleIds.push(interception.response.body.data.id);
@@ -443,10 +370,10 @@ Then(
   "the dashboard sales total should increase by {int} and revenue should increase by {float}",
   (totalInc, revInc) => {
     cy.get("@initialSales").then((before) => {
-      cy.get("[data-testid='dashboard-total-sales']").invoke("text").then((t) => {
+      DashboardPage.getTotalSales().invoke("text").then((t) => {
         expect(Number(t.replace(/,/g, "").trim())).to.eq(before.total + totalInc);
       });
-      cy.get("[data-testid='dashboard-total-revenue']").invoke("text").then((t) => {
+      DashboardPage.getTotalRevenue().invoke("text").then((t) => {
         const trimmed = t.trim();
         expect(trimmed).to.match(/\.\d{2}$/);
         expect(Number(trimmed.replace(/,/g, ""))).to.be.closeTo(before.revenue + revInc, 0.001);
@@ -456,9 +383,9 @@ Then(
 );
 
 When("I note the dashboard client user counts", () => {
-  cy.get("[data-testid='dashboard-total-users']").invoke("text").then((total) => {
-    cy.get("[data-testid='dashboard-active-users']").invoke("text").then((active) => {
-      cy.get("[data-testid='dashboard-inactive-users']").invoke("text").then((inactive) => {
+  DashboardPage.getTotalUsers().invoke("text").then((total) => {
+    DashboardPage.getActiveUsers().invoke("text").then((active) => {
+      DashboardPage.getInactiveUsers().invoke("text").then((inactive) => {
         cy.wrap({
           total: Number(total.replace(/,/g, "").trim()),
           active: Number(active.replace(/,/g, "").trim()),
@@ -471,13 +398,13 @@ When("I note the dashboard client user counts", () => {
 
 Then("the dashboard client user counts should reflect one deactivation", () => {
   cy.get("@initialUiUserCounts").then((before) => {
-    cy.get("[data-testid='dashboard-total-users']").invoke("text").then((t) => {
+    DashboardPage.getTotalUsers().invoke("text").then((t) => {
       expect(Number(t.replace(/,/g, "").trim())).to.eq(before.total);
     });
-    cy.get("[data-testid='dashboard-active-users']").invoke("text").then((t) => {
+    DashboardPage.getActiveUsers().invoke("text").then((t) => {
       expect(Number(t.replace(/,/g, "").trim())).to.eq(before.active - 1);
     });
-    cy.get("[data-testid='dashboard-inactive-users']").invoke("text").then((t) => {
+    DashboardPage.getInactiveUsers().invoke("text").then((t) => {
       expect(Number(t.replace(/,/g, "").trim())).to.eq(before.inactive + 1);
     });
   });
@@ -485,10 +412,10 @@ Then("the dashboard client user counts should reflect one deactivation", () => {
 
 When("I visit {string} and {string} as a guest", (path1, path2) => {
   const paths = [];
-  cy.visit(path1);
+  DashboardPage.visit(path1);
   cy.location("pathname").then((p1) => {
     paths.push(p1);
-    cy.visit(path2);
+    DashboardPage.visit(path2);
     cy.location("pathname").then((p2) => {
       paths.push(p2);
       cy.wrap(paths).as("guestRedirectPaths");
@@ -503,18 +430,15 @@ Then("both guest visits should redirect to {string}", (expectedPath) => {
 });
 
 When("I click the {string} navigation item", (navLabel) => {
-  cy.contains("#admin-menu a.nav-link", navLabel).click();
+  DashboardPage.clickNavigationItem(navLabel);
 });
 
 When("I click the {string} link on the {string} card", (linkText, cardTitle) => {
-  cy.contains(cardTitle)
-    .closest(".card, section, article")
-    .contains("a, button", linkText)
-    .click();
+  DashboardPage.clickCardLink(cardTitle, linkText);
 });
 
 Then("the {string} navigation item should be active", (navLabel) => {
-  cy.contains("nav a, aside a, [role='navigation'] a", navLabel)
+  DashboardPage.getNavigationItem(navLabel)
     .should("be.visible")
     .and(($el) => {
       const isActive =
@@ -529,28 +453,28 @@ Then("the {string} navigation item should be active", (navLabel) => {
 
 Then("the users table should display the required columns", () => {
   const expectedHeaders = ["Username", "Full Name", "Email", "Registered Date", "Status", "Action"];
-  cy.get("#users-table thead th").should("have.length", expectedHeaders.length);
+  AdminUsersPage.getTableHeaders().should("have.length", expectedHeaders.length);
   expectedHeaders.forEach((label, index) => {
-    cy.get("#users-table thead th").eq(index).should("contain.text", label);
+    AdminUsersPage.getTableHeaders().eq(index).should("contain.text", label);
   });
 });
 
 Then("the {string} account should not appear in the users list", (username) => {
-  cy.get("#users-table tbody .user-username").should("have.length.greaterThan", 0).then(($cells) => {
+  AdminUsersPage.getUsernames().should("have.length.greaterThan", 0).then(($cells) => {
     const names = [...$cells].map((c) => c.textContent.trim());
     expect(names).to.not.include(username);
   });
 });
 
 Then("user row {string} should have a green {string} badge", (username, badgeText) => {
-  cy.contains("#users-table tbody tr", username)
+  AdminUsersPage.getRow(username)
     .find(".badge")
     .should("have.text", badgeText)
     .and("have.class", "text-bg-success");
 });
 
 Then("user row {string} should have a grey {string} badge", (username, badgeText) => {
-  cy.contains("#users-table tbody tr", username)
+  AdminUsersPage.getRow(username)
     .find(".badge")
     .should("have.text", badgeText)
     .and("have.class", "text-bg-secondary");
@@ -560,14 +484,13 @@ When(
   "I run partial username searches for {string}, {string} and {string} and reset filters",
   (term1, term2, term3) => {
     const results = {};
-    cy.get("#users-table tbody .user-username").should("have.length.greaterThan", 1);
+    AdminUsersPage.getUsernames().should("have.length.greaterThan", 1);
 
     const runSearch = (term, key) => {
       cy.intercept("GET", `/api/admin/users?*search=${encodeURIComponent(term)}*`).as(`search_${key}`);
-      cy.get("[data-testid='user-search']").clear().type(term);
-      cy.get("[data-testid='user-search-button']").click();
+      AdminUsersPage.search(term);
       cy.wait(`@search_${key}`);
-      cy.get("#users-table tbody .user-username").then(($cells) => {
+      AdminUsersPage.getUsernames().then(($cells) => {
         results[key] = [...$cells].map((c) => c.textContent.trim());
       });
     };
@@ -577,9 +500,9 @@ When(
     runSearch(term3, "term3");
 
     cy.intercept("GET", "/api/admin/users?*").as("resetSearch");
-    cy.get("[data-testid='user-reset-button']").click();
+    AdminUsersPage.resetFilters();
     cy.wait("@resetSearch");
-    cy.get("#users-table tbody .user-username").then(($cells) => {
+    AdminUsersPage.getUsernames().then(($cells) => {
       results.reset = [...$cells].map((c) => c.textContent.trim());
       cy.wrap(results).as("partialSearchResults");
     });
@@ -599,50 +522,49 @@ Then(
 );
 
 When("I search for {string} on the users page", (searchText) => {
-  cy.get("[data-testid='user-search']").clear().type(searchText);
-  cy.get("[data-testid='user-search-button']").click();
+  AdminUsersPage.search(searchText);
 });
 
 When("I reset the users page filters", () => {
-  cy.get("[data-testid='user-reset-button']").click();
+  AdminUsersPage.resetFilters();
 });
 
 Then("the users table should list only username {string}", (username) => {
-  cy.get("#users-table tbody tr").should("have.length", 1);
-  cy.get("#users-table tbody .user-username").first().should("have.text", username);
+  AdminUsersPage.getTableRows().should("have.length", 1);
+  AdminUsersPage.getUsernames().first().should("have.text", username);
 });
 
 Then("the users table should include username {string}", (username) => {
-  cy.get("#users-table tbody .user-username").then(($cells) => {
+  AdminUsersPage.getUsernames().then(($cells) => {
     const names = [...$cells].map((c) => c.textContent.trim());
     expect(names).to.include(username);
   });
 });
 
 Then("the users table should show all client users", () => {
-  cy.get("#users-table tbody tr").should("have.length.greaterThan", 1);
+  AdminUsersPage.getTableRows().should("have.length.greaterThan", 1);
 });
 
 Then("the status filter should default to {string} and show both Active and Inactive users", (label) => {
-  cy.get("[data-testid='user-status-filter'] option:selected").should("have.text", label);
-  cy.get("#users-table tbody .status-active").should("have.length.greaterThan", 0);
-  cy.get("#users-table tbody .status-inactive").should("have.length.greaterThan", 0);
+  AdminUsersPage.getStatusFilter().find("option:selected").should("have.text", label);
+  AdminUsersPage.getActiveStatuses().should("have.length.greaterThan", 0);
+  AdminUsersPage.getInactiveStatuses().should("have.length.greaterThan", 0);
 });
 
 When("I select status filter {string} on the users page", (label) => {
   cy.intercept("GET", "/api/admin/users?*").as("filterUsers");
-  cy.get("[data-testid='user-status-filter']").select(label);
+  AdminUsersPage.selectStatus(label);
   cy.wait("@filterUsers");
 });
 
 Then("every visible user row should have status {string}", (statusText) => {
-  cy.get("#users-table tbody .badge").should("have.length.greaterThan", 0).each(($badge) => {
+  AdminUsersPage.getStatusBadges().should("have.length.greaterThan", 0).each(($badge) => {
     expect($badge.text().trim()).to.eq(statusText);
   });
 });
 
 Then("the users should be sorted by Registered Date descending", () => {
-  cy.get("#users-table tbody .user-registered").should("have.length.greaterThan", 1).then(($cells) => {
+  AdminUsersPage.getRegisteredDates().should("have.length.greaterThan", 1).then(($cells) => {
     const times = [...$cells].map((c) => new Date(c.getAttribute("title")).getTime());
     for (let i = 1; i < times.length; i++) {
       expect(times[i - 1], "Registered Date should be descending").to.be.at.least(times[i]);
@@ -657,12 +579,12 @@ Given("I watch for deactivate user API requests", () => {
 });
 
 When("I select user row {string}", (username) => {
-  cy.contains("#users-table tbody tr", username).as("selectedUserRow");
+  AdminUsersPage.getRow(username).as("selectedUserRow");
   cy.wrap(username).as("selectedUserName");
 });
 
 When("I click {string} on user row {string}", (buttonText, username) => {
-  cy.contains("#users-table tbody tr", username).contains("button", buttonText).click();
+  AdminUsersPage.getRowButton(username, buttonText).click();
 });
 
 When("I click {string} on the selected user row", (buttonText) => {
@@ -670,14 +592,7 @@ When("I click {string} on the selected user row", (buttonText) => {
 });
 
 When("I record the deactivate dialog details and click {string}", (buttonText) => {
-  cy.get("[data-testid='confirm-dialog']")
-    .should("have.class", "show")
-    .and("be.visible")
-    .then(($dialog) => {
-      cy.wrap($dialog.text()).as("deactivateDialogText");
-    });
-  cy.wait(400);
-  cy.get("[data-testid='confirm-dialog']").contains("button", buttonText).click();
+  AdminUsersPage.recordDialogAndClick(buttonText);
 });
 
 Then("the deactivate confirmation dialog should have been displayed properly", () => {
@@ -689,7 +604,7 @@ Then("the deactivate confirmation dialog should have been displayed properly", (
 });
 
 Then("the deactivate confirmation dialog should be visible", () => {
-  cy.get("[data-testid='confirm-dialog']")
+  AdminUsersPage.getConfirmationDialog()
     .should("be.visible")
     .and("contain.text", "Deactivate user")
     .and("contain.text", "Are you sure you want to deactivate")
@@ -697,25 +612,21 @@ Then("the deactivate confirmation dialog should be visible", () => {
 });
 
 When("I click {string} in the confirmation dialog", (buttonText) => {
-  cy.get("[data-testid='confirm-dialog']").should("have.class", "show").and("be.visible");
-  cy.wait(400);
-  cy.get("[data-testid='confirm-dialog']").contains("button", buttonText).click();
+  AdminUsersPage.clickConfirmationButton(buttonText);
 });
 
 When("I confirm the deactivate dialog", () => {
   cy.intercept("PATCH", "/api/admin/users/*/deactivate").as("confirmDeactivate");
-  cy.get("[data-testid='confirm-dialog']").should("have.class", "show").and("be.visible");
-  cy.wait(400);
-  cy.get("[data-testid='confirm-ok']").click();
+  AdminUsersPage.confirmDeactivate();
   cy.wait("@confirmDeactivate").its("response.statusCode").should("eq", 200);
 });
 
 Then("the deactivate confirmation dialog should be closed", () => {
-  cy.get("[data-testid='confirm-dialog']").should("not.be.visible");
+  AdminUsersPage.getConfirmationDialog().should("not.be.visible");
 });
 
 Then("no confirmation dialog should be visible", () => {
-  cy.get("[data-testid='confirm-dialog']").should("not.exist");
+  AdminUsersPage.getConfirmationDialog().should("not.exist");
 });
 
 Then("no deactivate user API request should have been sent", () => {
@@ -727,7 +638,7 @@ Then(
   "the selected user row should still be {string} with a {string} button",
   (statusText, buttonText) => {
     cy.get("@selectedUserName").then((userName) => {
-      cy.contains("#users-table tbody tr", userName)
+      AdminUsersPage.getRow(userName)
         .should("contain.text", statusText)
         .contains("button", buttonText)
         .should("be.visible");
@@ -739,7 +650,7 @@ Then(
   "the selected user row should now be {string} with a {string} button",
   (statusText, buttonText) => {
     cy.get("@selectedUserName").then((userName) => {
-      cy.contains("#users-table tbody tr", userName)
+      AdminUsersPage.getRow(userName)
         .should("contain.text", statusText)
         .contains("button", buttonText)
         .should("be.visible");
@@ -751,7 +662,7 @@ Then(
   "the selected user row should now be {string} with an {string} button",
   (statusText, buttonText) => {
     cy.get("@selectedUserName").then((userName) => {
-      cy.contains("#users-table tbody tr", userName)
+      AdminUsersPage.getRow(userName)
         .should("contain.text", statusText)
         .contains("button", buttonText)
         .should("be.visible");
@@ -767,12 +678,10 @@ Then("no deactivation success message should be displayed", () => {
 
 When("I log in on the client login page with valid client credentials", () => {
   cy.fixture("users").then(({ client }) => {
-    cy.get("[data-testid='login-username']").clear().type(client.username);
-    cy.get("[data-testid='login-password']").clear().type(client.password);
-    cy.get("[data-testid='login-submit']").click();
+    AdminUsersPage.login(client.username, client.password);
   });
 });
 
 Then("I should see the inactive client login error {string}", (message) => {
-  cy.get("[data-testid='login-alert']").should("be.visible").and("contain.text", message);
+  AdminUsersPage.getLoginAlert().should("be.visible").and("contain.text", message);
 });
