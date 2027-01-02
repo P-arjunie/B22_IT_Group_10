@@ -1,4 +1,9 @@
 import { Given, When, Then } from "@badeball/cypress-cucumber-preprocessor";
+import ClientCatalogPage from "../../pages/client/ClientCatalogPage";
+import ClientRegisterPage from "../../pages/client/ClientRegisterPage";
+import ClientBuyPage from "../../pages/client/ClientBuyPage";
+import ClientPurchasesPage from "../../pages/client/ClientPurchasesPage";
+import AdminPlantListPage from "../../pages/client/AdminPlantListPage";
 
 function uniqueSuffix() {
   return `${Date.now().toString().slice(-6)}${Math.floor(Math.random() * 90 + 10)}`;
@@ -7,73 +12,44 @@ function uniqueSuffix() {
 // --- Common Navigation & Header Steps (UI-001, UI-002) ---
 
 Given("I open the CLIENT catalog page as a guest", () => {
-  cy.visit("/client/plants", {
-    onBeforeLoad(win) {
-      win.localStorage.removeItem("qa.client.session");
-    },
-  });
+  ClientCatalogPage.openAsGuest();
 });
 
 Given("I open the CLIENT catalog page as {string}", (role) => {
-  cy.visitAs(role, "/client/plants");
+  ClientCatalogPage.openAs(role);
 });
 
 Then("the CLIENT header should show Guest links only", () => {
-  cy.get('[data-testid="header-login"]').should("be.visible");
-  cy.get('[data-testid="header-register"]').should("be.visible");
-  cy.get('[data-testid="header-username"]').should("not.exist");
-  cy.get('[data-testid="header-my-purchases"]').should("not.exist");
-  cy.get('[data-testid="header-logout"]').should("not.exist");
+  ClientCatalogPage.getHeaderLogin().should("be.visible");
+  ClientCatalogPage.getHeaderRegister().should("be.visible");
+  ClientCatalogPage.getHeaderUsername().should("not.exist");
+  ClientCatalogPage.getHeaderMyPurchases().should("not.exist");
+  ClientCatalogPage.getHeaderLogout().should("not.exist");
 });
 
 Then(
   "the CLIENT header should show logged-in links for {string}",
   (username) => {
-    cy.get('[data-testid="header-username"]')
+    ClientCatalogPage.getHeaderUsername()
       .should("be.visible")
       .and("have.text", username);
-    cy.get('[data-testid="header-my-purchases"]').should("be.visible");
-    cy.get('[data-testid="header-logout"]').should("be.visible");
-    cy.get('[data-testid="header-login"]').should("not.exist");
-    cy.get('[data-testid="header-register"]').should("not.exist");
+    ClientCatalogPage.getHeaderMyPurchases().should("be.visible");
+    ClientCatalogPage.getHeaderLogout().should("be.visible");
+    ClientCatalogPage.getHeaderLogin().should("not.exist");
+    ClientCatalogPage.getHeaderRegister().should("not.exist");
   }
 );
 
 // --- Registration UI Steps (UI-003 to UI-008) ---
 
 Given("I open the CLIENT registration page as a guest", () => {
-  cy.visit("/client/register", {
-    onBeforeLoad(win) {
-      win.localStorage.removeItem("qa.client.session");
-    },
-  });
-  cy.get("#register-form").should("be.visible");
+  ClientRegisterPage.openAsGuest();
+  ClientRegisterPage.getForm().should("be.visible");
 });
-
-function fillAndSubmitRegistration({
-  fullName,
-  email,
-  username,
-  password,
-  confirmPassword,
-}) {
-  if (fullName) cy.get('input[name="fullName"]').clear().type(fullName);
-  else cy.get('input[name="fullName"]').clear();
-  if (email) cy.get('input[name="email"]').clear().type(email);
-  else cy.get('input[name="email"]').clear();
-  if (username) cy.get('input[name="username"]').clear().type(username);
-  else cy.get('input[name="username"]').clear();
-  if (password) cy.get('input[name="password"]').clear().type(password);
-  else cy.get('input[name="password"]').clear();
-  if (confirmPassword)
-    cy.get('input[name="confirmPassword"]').clear().type(confirmPassword);
-  else cy.get('input[name="confirmPassword"]').clear();
-  cy.get("#register-submit").click();
-}
 
 When("I submit the CLIENT registration form with valid unique data", () => {
   const id = uniqueSuffix();
-  fillAndSubmitRegistration({
+  ClientRegisterPage.fillAndSubmit({
     fullName: "Nimal Perera",
     email: `ui_${id}@test.com`,
     username: `ui_${id}`,
@@ -86,7 +62,7 @@ When(
   "I submit the CLIENT registration form with fullName {string}",
   (fullName) => {
     const id = uniqueSuffix();
-    fillAndSubmitRegistration({
+    ClientRegisterPage.fillAndSubmit({
       fullName,
       email: `uifn_${id}@test.com`,
       username: `uifn_${id}`,
@@ -98,7 +74,7 @@ When(
 
 When("I submit the CLIENT registration form with email {string}", (email) => {
   const id = uniqueSuffix();
-  fillAndSubmitRegistration({
+  ClientRegisterPage.fillAndSubmit({
     fullName: "John Smith",
     email,
     username: `uiem_${id}`,
@@ -111,7 +87,7 @@ When(
   "I submit the CLIENT registration form with username {string}",
   (username) => {
     const id = uniqueSuffix();
-    fillAndSubmitRegistration({
+    ClientRegisterPage.fillAndSubmit({
       fullName: "Case Test",
       email: `uiun_${id}@test.com`,
       username,
@@ -125,7 +101,7 @@ When(
   "I submit the CLIENT registration form with mismatched confirmPassword {string}",
   (confirmPassword) => {
     const id = uniqueSuffix();
-    fillAndSubmitRegistration({
+    ClientRegisterPage.fillAndSubmit({
       fullName: "Mismatch User",
       email: `uipw_${id}@test.com`,
       username: `uipw_${id}`,
@@ -138,7 +114,7 @@ When(
 Then(
   "the CLIENT registration field {string} should show error {string}",
   (field, expectedMessage) => {
-    cy.get(`#${field}-error`)
+    ClientRegisterPage.getFieldError(field)
       .should("be.visible")
       .and("have.text", expectedMessage);
   }
@@ -181,8 +157,8 @@ Given("at least {int} CLIENT catalog plants exist", (minCount) => {
 Then(
   "the CLIENT catalog page should show {int} plant cards and pagination to page 2",
   (expectedCount) => {
-    cy.get(".plant-card").should("have.length", expectedCount);
-    cy.get("#pagination").contains("button", "2").should("be.visible");
+    ClientCatalogPage.getPlantCards().should("have.length", expectedCount);
+    ClientCatalogPage.getPaginationButton(2).should("be.visible");
   }
 );
 
@@ -190,28 +166,24 @@ When(
   "I open the CLIENT Plant Catalog page and search for the created plant",
   () => {
     cy.get("@clientPlant").then((plant) => {
-      cy.visit(`/client/plants?search=${encodeURIComponent(plant.name)}`, {
-        onBeforeLoad(win) {
-          win.localStorage.removeItem("qa.client.session");
-        },
-      });
-      cy.contains(".plant-card", plant.name).should("be.visible");
+      ClientCatalogPage.openWithSearchAsGuest(plant.name);
+      ClientCatalogPage.getPlantCard(plant.name).should("be.visible");
     });
   }
 );
 
 When("I search the CLIENT catalog for {string}", (term) => {
-  cy.get("#search").clear().type(term);
-  cy.get("#filter-form").submit();
+  ClientCatalogPage.search(term);
 });
 
 Then(
   "the created CLIENT plant card should show the {string} badge",
   (expectedBadge) => {
     cy.get("@clientPlant").then((plant) => {
-      cy.contains(".plant-card", plant.name)
-        .find(".stock-badge")
-        .should("have.text", expectedBadge);
+      ClientCatalogPage.getStockBadge(plant.name).should(
+        "have.text",
+        expectedBadge
+      );
     });
   }
 );
@@ -220,8 +192,7 @@ Then(
   "the created CLIENT plant card should show the {string} badge with class {string}",
   (expectedBadge, badgeClass) => {
     cy.get("@clientPlant").then((plant) => {
-      cy.contains(".plant-card", plant.name)
-        .find(".stock-badge")
+      ClientCatalogPage.getStockBadge(plant.name)
         .should("have.text", expectedBadge)
         .and("have.class", badgeClass);
     });
@@ -230,28 +201,20 @@ Then(
 
 Then("the created CLIENT plant card Buy button should be enabled", () => {
   cy.get("@clientPlant").then((plant) => {
-    cy.contains(".plant-card", plant.name)
-      .find(".btn-buy")
-      .should("not.be.disabled");
+    ClientCatalogPage.getBuyButton(plant.name).should("not.be.disabled");
   });
 });
 
 Then("the created CLIENT plant card Buy button should be disabled", () => {
   cy.get("@clientPlant").then((plant) => {
-    cy.contains(".plant-card", plant.name)
-      .find(".btn-buy")
-      .should("be.disabled");
+    ClientCatalogPage.getBuyButton(plant.name).should("be.disabled");
   });
 });
 
 When("I open the CLIENT Plant Details page for the created plant", () => {
   cy.get("@clientPlant").then((plant) => {
-    cy.visit(`/client/plants/${plant.id}`, {
-      onBeforeLoad(win) {
-        win.localStorage.removeItem("qa.client.session");
-      },
-    });
-    cy.get("#plant-details").should("be.visible");
+    ClientCatalogPage.openPlantDetailsAsGuest(plant.id);
+    ClientCatalogPage.getPlantDetails().should("be.visible");
   });
 });
 
@@ -260,7 +223,7 @@ Then(
   () => {
     cy.get("@clientPlant").then((plant) => {
       const expectedPath = `${plant.parentCategoryName} > ${plant.categoryName}`;
-      cy.get("#plant-category").should("have.text", expectedPath);
+      ClientCatalogPage.getPlantCategory().should("have.text", expectedPath);
     });
   }
 );
@@ -271,49 +234,47 @@ When(
   "I open the CLIENT Buy Plant page for the created plant as {string}",
   (role) => {
     cy.get("@clientPlant").then((plant) => {
-      cy.visitAs(role, `/client/plants/${plant.id}/buy`);
-      cy.get("#buy-card").should("be.visible");
+      ClientBuyPage.openAs(role, plant.id);
+      ClientBuyPage.getBuyCard().should("be.visible");
     });
   }
 );
 
 When("I enter quantity {string} on the CLIENT Buy Plant page", (qty) => {
-  cy.get("#quantity").clear().type(qty);
+  ClientBuyPage.enterQuantity(qty);
 });
 
 When(
   "I enter quantity {string} and confirm the CLIENT purchase",
   (qty) => {
-    cy.get("#quantity").clear().type(qty);
-    cy.get("#confirm-purchase").click();
+    ClientBuyPage.buyQuantity(qty);
   }
 );
 
 Then("the CLIENT Buy Plant total price should be {string}", (expectedTotal) => {
-  cy.get("#total-price").should("have.text", expectedTotal);
+  ClientBuyPage.getTotalPrice().should("have.text", expectedTotal);
 });
 
 Then(
   "the CLIENT Buy Plant quantity error should be {string}",
   (expectedError) => {
-    cy.get("#quantity-error")
+    ClientBuyPage.getQuantityError()
       .should("be.visible")
       .and("have.text", expectedError);
   }
 );
 
 Then("the CLIENT Buy Plant confirm button should be disabled", () => {
-  cy.get("#confirm-purchase").should("be.disabled");
+  ClientBuyPage.getConfirmButton().should("be.disabled");
 });
 
 When(
   "I buy quantity {int} of the created CLIENT plant through the Client UI",
   (quantity) => {
     cy.get("@clientPlant").then((plant) => {
-      cy.visitAs("client", `/client/plants/${plant.id}/buy`);
-      cy.get("#buy-card").should("be.visible");
-      cy.get("#quantity").clear().type(String(quantity));
-      cy.get("#confirm-purchase").click();
+      ClientBuyPage.openAs("client", plant.id);
+      ClientBuyPage.getBuyCard().should("be.visible");
+      ClientBuyPage.buyQuantity(quantity);
       cy.location("pathname").should("eq", "/client/purchases");
       cy.contains("Purchase completed successfully.").should("be.visible");
     });
@@ -324,11 +285,8 @@ When(
   "I open the CLIENT Admin Plant List page and search for the created plant",
   () => {
     cy.get("@clientPlant").then((plant) => {
-      cy.visitAs(
-        "admin",
-        `/admin/plants?search=${encodeURIComponent(plant.name)}`
-      );
-      cy.contains("table tbody tr", plant.name).should("be.visible");
+      AdminPlantListPage.openWithSearchAsAdmin(plant.name);
+      AdminPlantListPage.getPlantRow(plant.name).should("be.visible");
     });
   }
 );
@@ -337,24 +295,18 @@ Then(
   "the created CLIENT plant row should display stock quantity {int}",
   (expectedQty) => {
     cy.get("@clientPlant").then((plant) => {
-      cy.contains("table tbody tr", plant.name)
-        .find("td")
-        .eq(3)
-        .invoke("text")
-        .then((text) => {
-          const displayedNumber = parseInt(text.replace(/,/g, "").trim(), 10);
+      AdminPlantListPage.getDisplayedQuantity(plant.name).then(
+        (displayedNumber) => {
           expect(displayedNumber).to.eq(expectedQty);
-        });
+        }
+      );
     });
   }
 );
 
+// Injects the freshly registered 0-purchase user's session before page load
 When("I open the CLIENT My Purchases page with the stored user session", () => {
   cy.get("@clientSession").then((session) => {
-    cy.visit("/client/purchases", {
-      onBeforeLoad(win) {
-        win.localStorage.setItem("qa.client.session", JSON.stringify(session));
-      },
-    });
+    ClientPurchasesPage.openWithSession(session);
   });
 });
